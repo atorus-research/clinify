@@ -192,6 +192,40 @@ test_that("Rows added while rendering take the body pitch", {
   expect_equal(pitched$footer$hrule, "atleast")
 })
 
+test_that("An exact pitch leaves room for an added row's padding and lines", {
+  dat <- data.frame(
+    grp = rep(c("A", "B"), each = 3),
+    cap = rep(c("Caption A", "Caption B\nline 2"), each = 3),
+    v1 = as.character(1:6)
+  )
+
+  pages <- function(rule) {
+    ct <- clintable(dat, use_labels = FALSE) |>
+      clin_group_by("grp", caption_by = "cap") |>
+      clin_row_height(body = 14, rule = rule)
+    ct <- finish_table_(getOption("clinify_table_default")(ct))
+    ct <- prep_pagination_(ct)
+    lapply(ct$clinify_config$pagination_idx, \(p) get_table_(ct, p))
+  }
+
+  exact <- pages("exact")
+
+  # The group label copies the first header row's 9pt above and below, which
+  # an exact 14pt row would clip in Word, so the label gets the pitch plus the
+  # padding beyond a body row's (0.1pt above and below)
+  expect_equal(exact[[1]]$header$rowheights[1] * 72, 14 + 18 - 0.2)
+  expect_equal(exact[[1]]$header$hrule[1], "exact")
+
+  # A caption gets a pitch per line on top of its own padding
+  expect_equal(exact[[1]]$footer$rowheights * 72, 14 + 10 - 0.2)
+  expect_equal(exact[[2]]$footer$rowheights * 72, 2 * 14 + 10 - 0.2)
+
+  # An at least row grows to fit by itself, so it keeps the plain pitch
+  atleast <- pages("atleast")
+  expect_equal(atleast[[1]]$header$rowheights[1] * 72, 14)
+  expect_equal(atleast[[2]]$footer$rowheights * 72, 14)
+})
+
 test_that("Pagination keeps the table's configuration", {
   # Dropping the group and page columns used to take the whole config with
   # them, because the slice did not carry it forward
