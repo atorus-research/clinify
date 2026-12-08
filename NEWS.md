@@ -1,3 +1,7 @@
+# clinify (development version)
+
+- Group label and caption rows are no longer clipped in Word when `clin_row_height()` uses `rule = "exact"`. These rows are added as the table renders and copy the padding of the header or footer row next to them, so the group label carries the 9pt header buffer above and below; pinned to a single body pitch, Word cut the label off. They now get one pitch per line of text plus whatever vertical padding they have beyond a body row's. The `"atleast"` and `"auto"` rules are unchanged, since those rows already grow to fit.
+
 # clinify 0.4.1
 
 - `clindoc()` no longer slows down as more tables are added. Each table and page break was written through its own {officer} append context, and every context serializes and re-parses the entire document so far, so build time grew quadratically with the number of tables. All tables are now written through a single context: 80 tables went from 150 seconds to 4, and a 273 table document now builds in about 15 seconds, with byte-identical output.

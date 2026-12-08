@@ -269,8 +269,46 @@ apply_row_height_at_ <- function(ft, i, height, part) {
     return(ft)
   }
 
+  h <- height$height
+  if (identical(height$rule, "exact")) {
+    h <- exact_added_row_height_(ft, i, h, part)
+  }
+
   ft <- flextable::hrule(ft, i = i, rule = height$rule, part = part)
-  flextable::height(ft, i = i, height = height$height, part = part)
+  flextable::height(ft, i = i, height = h, part = part)
+}
+
+#' The exact height an added row needs so that nothing in it is clipped
+#'
+#' A group label or caption row is added next to the header or footer and
+#' takes that row's styling, padding included - the first header row carries
+#' clinify's 9pt header buffer. An exact height of one body pitch then has to
+#' hold that padding as well as the text, and Word clips whatever does not fit.
+#' So the row gets one pitch per line of text, plus whatever vertical padding
+#' it has beyond what a body row has, which the pitch already allows for.
+#'
+#' @param ft A flextable object
+#' @param i The row
+#' @param pitch The body pitch, in inches
+#' @param part The part the row is in
+#'
+#' @return The height, in inches
+#'
+#' @noRd
+exact_added_row_height_ <- function(ft, i, pitch, part) {
+  vpad <- function(p, row) {
+    pars <- ft[[p]]$styles$pars
+    max(pars$padding.top$data[row, ] + pars$padding.bottom$data[row, ])
+  }
+
+  n_body <- flextable::nrow_part(ft, "body")
+  body_pad <- if (n_body > 0) vpad("body", n_body) else 0
+  extra <- max(0, vpad(part, i) - body_pad)
+
+  txt <- as.character(unlist(ft[[part]]$dataset[i, ]))
+  lines <- max(1, lengths(strsplit(txt, "\n", fixed = TRUE)))
+
+  pitch * lines + extra / 72
 }
 
 #' Apply the table's own configuration over its styling
